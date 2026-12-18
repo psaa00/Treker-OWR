@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { watchQueue, raiseHand, lowerHand, dismissEntry, clearQueue } from "./shared.js";
+import { watchQueue, raiseHand, lowerHand, dismissEntry, clearQueue, PRIORITIES } from "./shared.js";
 
 const $ = (id) => document.getElementById(id);
 const listEl = $("list");
@@ -11,6 +11,8 @@ const gmBar = $("gm-bar");
 const clearBtn = $("clear-btn");
 
 let state = null;
+const priorityEl = $("priority");
+let busy = false;
 
 function applyTheme(theme) {
   const root = document.documentElement.style;
@@ -29,6 +31,7 @@ function render() {
   const isGM = me.role === "GM";
   const myPos = queue.findIndex((e) => e.id === me.id) + 1;
 
+  if (myPos > 0) priorityEl.value = String(queue[myPos - 1].priority);
   // Главная кнопка
   if (myPos > 0) {
     mainBtn.classList.add("active");
@@ -61,7 +64,10 @@ function render() {
     name.className = "name";
     name.textContent = entry.name;
 
-    li.append(num, dot, name);
+    const priority = document.createElement("span");
+    priority.textContent = PRIORITIES[entry.priority];
+    priority.style.fontSize = "11px";
+    li.append(num, dot, name, priority);
 
     if (isGM) {
       const done = document.createElement("button");
@@ -87,7 +93,16 @@ mainBtn.addEventListener("click", () => {
   if (!state) return;
   const inQueue = state.queue.some((e) => e.id === state.me.id);
   if (inQueue) lowerHand(OBR);
-  else raiseHand(OBR);
+  else raiseHand(OBR, Number(priorityEl.value));
+});
+
+priorityEl.addEventListener("change", async () => {
+  const entry = state?.queue.find(e => e.id === state.me.id);
+  if (!entry || busy) return;
+  busy = true; priorityEl.disabled = true; mainBtn.disabled = true;
+  try { await raiseHand(OBR, Number(priorityEl.value), entry); }
+  catch (error) { console.error(error); render(); }
+  finally { busy = false; priorityEl.disabled = false; mainBtn.disabled = false; }
 });
 
 clearBtn.addEventListener("click", () => {

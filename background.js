@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { EXT_ID, watchQueue, raiseHand, lowerHand } from "./shared.js";
+import { EXT_ID, watchQueue, raiseHand, lowerHand, PRIORITIES } from "./shared.js";
 
 // ───────── Настройки ─────────
 // Горячие клавиши. Формат как в Owlbear Rodeo: "Q", "Shift+Q", "Ctrl+Q" и т.п.
@@ -50,7 +50,7 @@ function handleState(state) {
   // Значок с числом заявок на кнопке расширения
   OBR.action.setBadgeText(count > 0 ? String(count) : undefined);
 
-  const keys = new Set(state.queue.map((e) => `${e.id}:${e.ts}`));
+  const keys = new Set(state.queue.map((e) => `${e.id}:${e.ts}:${e.priority}`));
 
   if (seen === null) {
     // Первое срабатывание после загрузки: запоминаем, ничего не показываем
@@ -60,12 +60,12 @@ function handleState(state) {
   }
 
   for (const [i, entry] of state.queue.entries()) {
-    const key = `${entry.id}:${entry.ts}`;
+    const key = `${entry.id}:${entry.ts}:${entry.priority}`;
     if (seen.has(key)) continue;
     if (entry.id === state.me.id) {
       OBR.notification.show(`Вы в очереди: №${i + 1}`, "SUCCESS");
     } else if (state.me.role === "GM") {
-      OBR.notification.show(`✋ ${entry.name} просит слова (№${i + 1})`, "INFO");
+      OBR.notification.show(`${PRIORITIES[entry.priority]} — ${entry.name} просит слова (№${i + 1})`, "INFO");
     }
   }
   seen = keys;

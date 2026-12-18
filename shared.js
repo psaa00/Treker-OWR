@@ -15,15 +15,18 @@ export const HAND_KEY = `${EXT_ID}/hand`; // метаданные игрока: 
 export const CLEARED_KEY = `${EXT_ID}/cleared`; // метаданные комнаты: { [playerId]: ts }
 
 /** Строит упорядоченную очередь из списка игроков. */
+export const PRIORITIES = ["✋ Низкий", "🟡 Средний", "❗ Высокий", "‼️ Очень высокий"];
+export function normalizePriority(p) { return Number.isInteger(p) && p >= 0 && p <= 3 ? p : 0; }
+
 export function computeQueue(players, cleared) {
   const queue = [];
   for (const p of players) {
     const ts = p.metadata?.[HAND_KEY]?.ts;
     if (typeof ts !== "number") continue;
     if (ts <= (cleared[p.id] ?? 0)) continue; // заявку уже закрыл мастер
-    queue.push({ id: p.id, name: p.name || "Без имени", color: p.color, role: p.role, ts });
+    queue.push({ id: p.id, name: p.name || "Без имени", color: p.color, role: p.role, ts, priority: normalizePriority(p.metadata?.[HAND_KEY]?.priority) });
   }
-  queue.sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1));
+  queue.sort((a, b) => b.priority - a.priority || a.ts - b.ts || (a.id < b.id ? -1 : 1));
   return queue;
 }
 
@@ -72,8 +75,8 @@ export async function watchQueue(OBR, callback) {
 }
 
 /** Игрок поднимает руку (встаёт в конец очереди). */
-export function raiseHand(OBR) {
-  return OBR.player.setMetadata({ [HAND_KEY]: { ts: Date.now() } });
+export function raiseHand(OBR, priority = 0, entry = null) {
+  return OBR.player.setMetadata({ [HAND_KEY]: { ts: entry?.ts ?? Date.now(), priority: normalizePriority(priority) } });
 }
 
 /** Игрок опускает руку (выходит из очереди). */
